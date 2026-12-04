@@ -7,8 +7,13 @@
 # Only the signed main-branch run needs the indexer (/send lists payees from it). The pull-request
 # privacy test opens /claim/{id}, which reads chain state over RPC, so it runs without the
 # indexer. Keeping the indexer off the PR path matters because RPC only serves about 7 days of
-# events: once E2E_START_LEDGER ages out of that window the indexer exits at startup, which would
-# fail every PR for a reason unrelated to the change under review.
+# events, so the indexer can't rely on any fixed history.
+#
+# For the same reason the main-branch indexer starts near the current ledger instead of a fixed
+# one (a fixed start ledger ages out of retention and the indexer exits at startup). The fixture
+# payee was registered long before that, so its row is seeded from chain state with getPayee
+# (e2e/seed-fixture-payee.mjs) before the indexer starts. Locks the test creates are ingested
+# normally.
 name: e2e
 on:
   pull_request:
@@ -18,7 +23,6 @@ permissions:
   contents: read
 env:
   E2E_CONTRACT_ID: CAGUETPFJGRFLTKEITT2TMFKD6BNXNCMW7ZTG4ZAU4MORGTDQSEAEVOQ
-  E2E_START_LEDGER: "5421502"
   E2E_TOKEN_ID: CD22WCDXZ5KITQHLC54YQNV3JVMC6T4GZ55EIBZW3UZFW4SMJ6YFI3NW
   E2E_TOKEN_ISSUER: GBJLTOM4QCYNMLI3473IMQQIBTM6BP3STOZPATHZW2YSFA3HKAOLNNKX
   E2E_RPC_URL: https://soroban-testnet.stellar.org
@@ -42,6 +46,13 @@ jobs:
           repository: Kinlock-Org/kinlock-registry
           path: kinlock-registry-src
 
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
       - name: Start Postgres and build the indexer image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -58,18 +69,25 @@ jobs:
           # tsconfig.json directly, the same reason.
           rm -rf kinlock-sdk-src
 
-      - name: Migrate and start the indexer against the fixture contract
+      - name: Migrate, seed the fixture payee from chain, and start the indexer
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           docker run --rm --network ci -e DATABASE_URL=postgres://postgres:ci@pg:5432/postgres \
             --entrypoint node kinlock-indexer:e2e dist/db/migrate.js
+          node e2e/seed-fixture-payee.mjs | docker exec -i pg psql -v ON_ERROR_STOP=1 -U postgres
+          # A little behind the tip, so every RPC node behind the load balancer has the ledger.
+          latest=$(curl -sf -X POST "$E2E_RPC_URL" -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).result.sequence))')
+          start_ledger=$((latest - 20))
+          echo "indexer start ledger: $start_ledger"
           docker run -d --name indexer --network ci -p 3001:3001 \
             -v "$(pwd)/kinlock-registry-src:/registry:ro" \
             -e DATABASE_URL=postgres://postgres:ci@pg:5432/postgres \
             -e STELLAR_RPC_URLS="$E2E_RPC_URL" \
             -e STELLAR_NETWORK_PASSPHRASE="$E2E_NETWORK_PASSPHRASE" \
             -e KINLOCK_CONTRACT_ID="$E2E_CONTRACT_ID" \
-            -e KINLOCK_START_LEDGER="$E2E_START_LEDGER" \
+            -e KINLOCK_START_LEDGER="$start_ledger" \
             -e REGISTRY_DIR=/registry/fixtures \
             -e PORT=3001 \
             kinlock-indexer:e2e
@@ -78,10 +96,9 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           # Event ingestion and the registry join run on separate schedules (the join re-runs
-          # every REGISTRY_SYNC_MS, 60s by default, not on every new row) -- checking for "any
-          # payee" isn't enough, since the pre-existing payee from earlier manual setup already
-          # satisfies that while this one's displayName is still null. Wait for this specific
-          # payee to actually show joined display data.
+          # every REGISTRY_SYNC_MS, 60s by default, not on every new row), so the seeded row's
+          # displayName stays null until the next join. Wait for this specific payee to actually
+          # show joined display data.
           for i in $(seq 1 45); do
             res=$(curl -sf "http://localhost:3001/payees?payee_id=$E2E_FIXTURE_PAYEE_ID" 2>/dev/null || echo "")
             joined=$(PAYEES_DATA="$res" node -e \
@@ -93,12 +110,6 @@ jobs:
           docker logs indexer
           exit 1
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 20
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - name: Run privacy E2E on pull requests (no signing secrets)
         if: github.event_name == 'pull_request'

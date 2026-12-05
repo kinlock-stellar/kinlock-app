@@ -15,21 +15,19 @@ describe("claim page CSP", () => {
     expect(prod).not.toMatch(/script-src[^;]*https?:/);
   });
 
-  it("limits network access to our origin and the RPC servers", () => {
+  it("limits network access to our origin and the configured RPC servers", () => {
     expect(prod).toContain("connect-src 'self' https://soroban-testnet.stellar.org");
-    expect(prod).toContain("https://*.stellar.org");
     expect(prod).toContain("https://albedo.link");
   });
 
-  it("covers wallet kit and wildcard stellar origins in connect-src", () => {
+  it("never allows a wildcard origin in connect-src", () => {
     const policy = buildClaimCsp({
       nonce: "xyz",
       rpcOrigins: ["https://indexer.example.com"],
       dev: false,
     });
-    expect(policy).toContain(
-      "connect-src 'self' https://indexer.example.com https://*.stellar.org https://albedo.link",
-    );
+    expect(policy).toContain("connect-src 'self' https://indexer.example.com https://albedo.link");
+    expect(policy).not.toContain("*.stellar.org");
   });
 
   it("blocks framing, plugins, and base-tag tricks", () => {

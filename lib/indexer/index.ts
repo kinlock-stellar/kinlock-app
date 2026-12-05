@@ -128,6 +128,7 @@ export async function findLockIdForPending(
   try {
     const url = new URL("/locks", base);
     url.searchParams.set("ref_hash", refHash);
+    url.searchParams.set("sender", sender);
     if (payeeId) url.searchParams.set("payee_id", payeeId);
     url.searchParams.set("limit", "10");
     const response = await fetch(url);

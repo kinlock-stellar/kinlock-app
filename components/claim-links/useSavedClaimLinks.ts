@@ -14,37 +14,45 @@ export function useSavedClaimLinks() {
   const [links, setLinks] = useState<SavedClaimLink[]>([]);
   const [copiedLockId, setCopiedLockId] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     const store = browserStore();
     setAvailable(store !== null);
-    setLinks(store ? listClaimLinks(store) : []);
+    setLinks(store ? await listClaimLinks(store) : []);
   }, []);
 
   useEffect(() => {
-    refresh();
+    void refresh();
     // Another tab saving a link updates this list too.
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
+    const onStorage = () => void refresh();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [refresh]);
 
   async function copy(link: SavedClaimLink) {
-    await navigator.clipboard.writeText(link.url);
-    setCopiedLockId(link.lockId);
+    // Clipboard permission can be denied (or unavailable on plain http). The link stays in
+    // the list, so a failed copy must not reject and break the page; the sender can still
+    // select it by hand.
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setCopiedLockId(link.lockId);
+    } catch {
+      setCopiedLockId(null);
+    }
   }
 
-  function remove(lockId: string) {
+  async function remove(lockId: string) {
     const store = browserStore();
     if (!store || !window.confirm(t("claimLinks.confirmRemove"))) return;
-    removeClaimLink(store, lockId);
-    refresh();
+    await removeClaimLink(store, lockId);
+    await refresh();
   }
 
   /** Downloads the file locally (a blob URL); nothing is uploaded. */
-  function exportAll() {
+  async function exportAll() {
     const store = browserStore();
     if (!store) return;
     const url = URL.createObjectURL(
-      new Blob([exportClaimLinks(store)], { type: "application/json" }),
+      new Blob([await exportClaimLinks(store)], { type: "application/json" }),
     );
     const a = document.createElement("a");
     a.href = url;

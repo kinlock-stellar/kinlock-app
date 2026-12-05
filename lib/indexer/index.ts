@@ -112,6 +112,36 @@ export async function listLocks(
   }
 }
 
+/**
+ * Finds the lock a pending send created, for a sender whose browser lost the tx hash
+ * (B1, e.g. the tab closed between submission and saving it). Only an exact ref_hash
+ * match for this sender counts, and only when exactly one lock matches: an ambiguous
+ * result stays unrecovered rather than pointing the claim link at someone else's lock.
+ */
+export async function findLockIdForPending(
+  sender: string,
+  payeeId: string | null,
+  refHash: string,
+): Promise<string | null> {
+  const base = indexerBase();
+  if (!base) return null;
+  try {
+    const url = new URL("/locks", base);
+    url.searchParams.set("ref_hash", refHash);
+    url.searchParams.set("sender", sender);
+    if (payeeId) url.searchParams.set("payee_id", payeeId);
+    url.searchParams.set("limit", "10");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`indexer /locks: HTTP ${response.status}`);
+    const page = LocksResponse.parse(await response.json());
+    const matches = page.locks.filter((l) => l.refHash === refHash && l.sender === sender);
+    const [only] = matches;
+    return matches.length === 1 && only ? only.id : null;
+  } catch {
+    return null;
+  }
+}
+
 const HealthResponse = z.object({
   status: z.enum(["ok", "lagging", "unknown"]),
   indexedLedger: z.number().nullable(),

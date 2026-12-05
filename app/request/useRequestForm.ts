@@ -62,8 +62,14 @@ export function useRequestForm(firstPayeeId: string) {
 
   async function copy() {
     if (!link) return;
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
+    // Clipboard permission can be denied (or unavailable on plain http); the link stays
+    // on screen, so a failed copy must not reject.
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return {

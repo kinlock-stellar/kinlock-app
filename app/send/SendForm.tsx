@@ -322,6 +322,7 @@ function Pending({ f }: { f: Form }) {
     <section aria-live="polite" className="mt-6 flex flex-col gap-3 rounded border p-4">
       <h2 className="text-xl font-semibold">{t("pages.send.pendingHeading")}</h2>
       <p>{t("pages.send.pendingBody")}</p>
+      {f.pendingTxHash ? null : <p>{t("pages.send.pendingUnknown")}</p>}
       {f.pendingTxHash ? (
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium">{t("pages.send.pendingTxHash")}</span>
@@ -338,7 +339,12 @@ function Pending({ f }: { f: Form }) {
           {t(f.error)}
         </p>
       ) : null}
-      <span className="flex gap-3">
+      <span className="flex flex-wrap gap-3">
+        {f.pendingTxHash || f.address ? null : (
+          <button type="button" onClick={f.connect} className="rounded border px-4 py-2">
+            {t("pages.send.pendingConnect")}
+          </button>
+        )}
         <button
           type="button"
           onClick={f.checkPendingStatus}

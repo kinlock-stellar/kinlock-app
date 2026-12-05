@@ -139,6 +139,8 @@
       "pendingBody": "Your transaction was submitted to the network. Please wait while we verify confirmation so you don't pay twice.",
       "pendingTxHash": "Transaction hash",
       "pendingWarning": "Do not submit another payment while this transaction is pending.",
+      "pendingUnknown": "The transaction was submitted, but its hash wasn't saved before this page reloaded. The money is locked; connect the same wallet and the claim link will be rebuilt from the payment reference.",
+      "pendingConnect": "Connect wallet to rebuild the claim link",
       "pendingCheckAgain": "Check status again",
       "pendingNoLockId": "The transaction is confirmed, but its lock number could not be read yet. Do not submit again. Check again in a moment.",
       "pendingTimeout": "The transaction confirmation is taking longer than expected. Do not submit again. You can check again or track the transaction hash.",

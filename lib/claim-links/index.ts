@@ -3,11 +3,14 @@
  * Claim links contain the reference and salt in the URL fragment: they must NEVER be sent to a
  * server, logged, or passed to third-party scripts (hard rule 5). This module only touches the
  * Storage it is given (localStorage in the browser); it has no network code, and a test checks
- * that it stays that way. If the browser's storage is cleared, the links are gone: there is no
- * server copy by design (ARCHITECTURE.md §5.2, E21), which is why export exists.
+ * that it stays that way. Values are sealed with WebCrypto before they touch storage, so a
+ * leaked localStorage copy doesn't leak claim links (`./at-rest.ts`). If the browser's storage
+ * is cleared, the links are gone: there is no server copy by design (ARCHITECTURE.md §5.2, E21),
+ * which is why export exists.
  */
 import { z } from "zod";
 import { buildClaimLink, parseClaimLink } from "@/lib/sdk";
+import { open, seal } from "./at-rest";
 
 export interface SavedClaimLink {
   lockId: string;
@@ -17,6 +20,9 @@ export interface SavedClaimLink {
 
 /** Versioned key: a format change gets a new key instead of misreading old data. */
 export const STORAGE_KEY = "kinlock.claimLinks.v1";
+
+/** Saved links older than this are dropped: a claim link that old has expired anyway. */
+const MAX_SAVED_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
 const Saved = z.array(
   z.object({ lockId: z.string().regex(/^[1-9]\d*$/), url: z.string(), savedAt: z.string() }),
@@ -44,18 +50,46 @@ export function newClaimLink(
   return buildClaimLink(origin, { lockId, reference, salt });
 }
 
-/** All saved links, newest first. Entries that aren't valid claim links are ignored. */
-export function listClaimLinks(store: KeyValueStore): SavedClaimLink[] {
-  let raw: unknown;
+/** Decrypts a stored value. Data saved before encryption was plain JSON ("[" for a list). */
+async function readJson(store: KeyValueStore, key: string): Promise<unknown | null> {
+  const raw = store.getItem(key);
+  if (raw === null) return null;
+  const text = raw.startsWith("[") ? raw : await open(raw);
+  if (text === null) return null;
   try {
-    raw = JSON.parse(store.getItem(STORAGE_KEY) ?? "[]");
+    return JSON.parse(text);
   } catch {
-    return [];
+    return null;
   }
-  const parsed = Saved.safeParse(raw);
+}
+
+/** Encrypts before writing. Returns false if storage refused or WebCrypto failed. */
+async function writeJson(store: KeyValueStore, key: string, value: unknown): Promise<boolean> {
+  const sealed = await seal(JSON.stringify(value));
+  if (sealed === null) return false;
+  try {
+    store.setItem(key, sealed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isFresh(savedAt: string, now: Date): boolean {
+  const at = Date.parse(savedAt);
+  return Number.isFinite(at) && now.getTime() - at <= MAX_SAVED_AGE_MS;
+}
+
+/** All saved links, newest first. Entries that aren't valid claim links are ignored. */
+export async function listClaimLinks(
+  store: KeyValueStore,
+  now = new Date(),
+): Promise<SavedClaimLink[]> {
+  const parsed = Saved.safeParse(await readJson(store, STORAGE_KEY));
   if (!parsed.success) return [];
   return parsed.data
     .filter((l) => {
+      if (!isFresh(l.savedAt, now)) return false;
       try {
         return parseClaimLink(l.url).lockId.toString() === l.lockId;
       } catch {
@@ -66,34 +100,33 @@ export function listClaimLinks(store: KeyValueStore): SavedClaimLink[] {
 }
 
 /** Save (or replace) the link for a lock. Returns false if storage refused (e.g. full). */
-export function saveClaimLink(store: KeyValueStore, url: string, now = new Date()): boolean {
+export async function saveClaimLink(
+  store: KeyValueStore,
+  url: string,
+  now = new Date(),
+): Promise<boolean> {
   const { lockId } = parseClaimLink(url);
-  const others = listClaimLinks(store).filter((l) => l.lockId !== lockId.toString());
+  const others = (await listClaimLinks(store, now)).filter((l) => l.lockId !== lockId.toString());
   const next: SavedClaimLink[] = [
     { lockId: lockId.toString(), url, savedAt: now.toISOString() },
     ...others,
   ];
-  try {
-    store.setItem(STORAGE_KEY, JSON.stringify(next));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeJson(store, STORAGE_KEY, next);
 }
 
-export function removeClaimLink(store: KeyValueStore, lockId: string): void {
-  const remaining = listClaimLinks(store).filter((l) => l.lockId !== lockId);
-  store.setItem(STORAGE_KEY, JSON.stringify(remaining));
+export async function removeClaimLink(store: KeyValueStore, lockId: string): Promise<void> {
+  const remaining = (await listClaimLinks(store)).filter((l) => l.lockId !== lockId);
+  await writeJson(store, STORAGE_KEY, remaining);
 }
 
 /** The export file's contents: the sender keeps this file; it is never uploaded. */
-export function exportClaimLinks(store: KeyValueStore, now = new Date()): string {
+export async function exportClaimLinks(store: KeyValueStore, now = new Date()): Promise<string> {
   return `${JSON.stringify(
     {
       kind: "kinlock-claim-links",
       version: 1,
       exportedAt: now.toISOString(),
-      links: listClaimLinks(store),
+      links: await listClaimLinks(store, now),
     },
     null,
     2,
@@ -124,46 +157,36 @@ const PendingSchema = z.array(
   }),
 );
 
-export function listPendingSubmissions(store: KeyValueStore): PendingSubmission[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(store.getItem(PENDING_STORAGE_KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-  const parsed = PendingSchema.safeParse(raw);
+export async function listPendingSubmissions(store: KeyValueStore): Promise<PendingSubmission[]> {
+  const parsed = PendingSchema.safeParse(await readJson(store, PENDING_STORAGE_KEY));
   if (!parsed.success) return [];
   return parsed.data.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-export function savePendingSubmission(
+export async function savePendingSubmission(
   store: KeyValueStore,
   submission: PendingSubmission,
-): boolean {
-  const others = listPendingSubmissions(store).filter(
+): Promise<boolean> {
+  const others = (await listPendingSubmissions(store)).filter(
     (s) => s.id !== submission.id && (!submission.txHash || s.txHash !== submission.txHash),
   );
-  try {
-    store.setItem(PENDING_STORAGE_KEY, JSON.stringify([submission, ...others]));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeJson(store, PENDING_STORAGE_KEY, [submission, ...others]);
 }
 
-export function getPendingSubmission(store: KeyValueStore, id?: string): PendingSubmission | null {
-  const all = listPendingSubmissions(store);
+export async function getPendingSubmission(
+  store: KeyValueStore,
+  id?: string,
+): Promise<PendingSubmission | null> {
+  const all = await listPendingSubmissions(store);
   if (id) {
     return all.find((s) => s.id === id || s.txHash === id) ?? null;
   }
   return all[0] ?? null;
 }
 
-export function removePendingSubmission(store: KeyValueStore, id: string): void {
-  const remaining = listPendingSubmissions(store).filter((s) => s.id !== id && s.txHash !== id);
-  try {
-    store.setItem(PENDING_STORAGE_KEY, JSON.stringify(remaining));
-  } catch {
-    // ignore
-  }
+export async function removePendingSubmission(store: KeyValueStore, id: string): Promise<void> {
+  const remaining = (await listPendingSubmissions(store)).filter(
+    (s) => s.id !== id && s.txHash !== id,
+  );
+  await writeJson(store, PENDING_STORAGE_KEY, remaining);
 }

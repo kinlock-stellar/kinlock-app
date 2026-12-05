@@ -10,8 +10,10 @@ export function buildClaimCsp(opts: { nonce: string; rpcOrigins: string[]; dev: 
   // Next.js dev mode needs eval for fast refresh; production never gets it.
   if (opts.dev) scriptSrc.push("'unsafe-eval'");
 
+  // Exact origins only: a wildcard subdomain (or a subdomain takeover) could receive
+  // wallet/RPC traffic from this page.
   const connectOrigins = Array.from(
-    new Set(["'self'", ...opts.rpcOrigins, "https://*.stellar.org", "https://albedo.link"]),
+    new Set(["'self'", ...opts.rpcOrigins, "https://albedo.link"]),
   ).filter(Boolean);
 
   return [

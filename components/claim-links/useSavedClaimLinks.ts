@@ -28,8 +28,15 @@ export function useSavedClaimLinks() {
   }, [refresh]);
 
   async function copy(link: SavedClaimLink) {
-    await navigator.clipboard.writeText(link.url);
-    setCopiedLockId(link.lockId);
+    // Clipboard permission can be denied (or unavailable on plain http). The link stays in
+    // the list, so a failed copy must not reject and break the page; the sender can still
+    // select it by hand.
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setCopiedLockId(link.lockId);
+    } catch {
+      setCopiedLockId(null);
+    }
   }
 
   function remove(lockId: string) {

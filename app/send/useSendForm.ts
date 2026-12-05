@@ -306,8 +306,14 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
 
   async function copy() {
     if (!done) return;
-    await navigator.clipboard.writeText(done.claimLink);
-    setCopied(true);
+    // A confirmed send must never fail on a denied clipboard write: the claim link stays
+    // on screen for the sender to select by hand.
+    try {
+      await navigator.clipboard.writeText(done.claimLink);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   function reset() {

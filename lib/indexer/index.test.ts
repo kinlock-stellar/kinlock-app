@@ -4,7 +4,7 @@ const { publicConfig } = vi.hoisted(() => ({ publicConfig: vi.fn() }));
 vi.mock("@/lib/sdk", () => ({ publicConfig }));
 publicConfig.mockReturnValue({ NEXT_PUBLIC_INDEXER_URL: "https://indexer.example" });
 
-const { indexerLagging, listPayees, listLocks } = await import("./index");
+const { findLockIdForPending, indexerLagging, listPayees, listLocks } = await import("./index");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -102,6 +102,59 @@ describe("listPayees", () => {
   it("throws when no indexer URL is configured", async () => {
     publicConfig.mockReturnValueOnce({ NEXT_PUBLIC_INDEXER_URL: undefined });
     await expect(listPayees()).rejects.toThrow("NEXT_PUBLIC_INDEXER_URL is not set");
+  });
+});
+
+describe("findLockIdForPending", () => {
+  const SENDER = "GBBUI4N57S3TBUZTUKQPKWY5DERT2ZHQN4LLQZ747W7CD5HU3FGHWDH3";
+  const REF_HASH = "dee2634ab9acdbfff6fe5c0595fcda66c0897d1c6968c290745da4f384e3ee5e";
+  const lock = {
+    id: "7",
+    sender: SENDER,
+    payeeId: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    payout: "GAYO5N5L7CH5MQF255ZAR57N4OB6H6GZ6J33A7264O6M3D6GFF5K3L4O",
+    token: "CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI",
+    total: "100000000",
+    released: "0",
+    returned: "0",
+    refHash: REF_HASH,
+    state: "Open",
+    endReason: null,
+    expiresAt: "2026-10-24T12:00:00.000Z",
+    createdAt: "2026-10-17T09:00:00.000Z",
+    createdTx: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
+  };
+
+  it("returns the single lock that matches this sender and ref_hash", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ locks: [lock], next: null }) }),
+    );
+    expect(await findLockIdForPending(SENDER, lock.payeeId, REF_HASH)).toBe("7");
+  });
+
+  it("returns null when the lock belongs to another sender", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ locks: [lock], next: null }) }),
+    );
+    expect(await findLockIdForPending("GOTHER", lock.payeeId, REF_HASH)).toBeNull();
+  });
+
+  it("returns null when more than one lock matches (never guesses)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ locks: [lock, { ...lock, id: "8" }], next: null }),
+      }),
+    );
+    expect(await findLockIdForPending(SENDER, lock.payeeId, REF_HASH)).toBeNull();
+  });
+
+  it("returns null when the indexer can't be read", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")));
+    expect(await findLockIdForPending(SENDER, lock.payeeId, REF_HASH)).toBeNull();
   });
 });
 

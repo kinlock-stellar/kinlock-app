@@ -16,6 +16,7 @@ import {
   savePendingSubmission,
 } from "@/lib/claim-links";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { findLockIdForPending } from "@/lib/indexer";
 import {
   computeRefHash,
   createLock,
@@ -97,6 +98,15 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
         ).finally(() => setChecking(false));
         return;
       }
+      if (pending[0]) {
+        // Submitted, but the transaction hash never reached this browser. The money is
+        // already locked; reconnecting the same wallet rebuilds the claim link (connect).
+        setReferenceValue(pending[0].reference);
+        setSalt(pending[0].salt);
+        setPendingSubmissionId(pending[0].id);
+        setStage("pending");
+        return;
+      }
       const fill = prefillFrom(window.location.href);
       if (fill) {
         setPrefilled(true);
@@ -123,11 +133,41 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
     backToEdit();
   };
 
+  /**
+   * Rebuilds the claim link for a send whose tx hash never reached this browser (B1). The
+   * lock is matched by payee and ref_hash for this sender, and only when exactly one lock
+   * matches; anything ambiguous stays pending rather than pointing at a guess.
+   */
+  async function recoverClaimLink(sender: string) {
+    const store = browserStore();
+    if (!store) return;
+    const pending = (await listPendingSubmissions(store)).find((s) => !s.txHash);
+    if (!pending) return;
+    const payeeId = pending.mode === "verified" ? pending.recipientOrPayee : null;
+    const lockId = await findLockIdForPending(
+      sender,
+      payeeId,
+      await computeRefHash(pending.reference, pending.salt),
+    );
+    if (lockId === null) return;
+    const id = BigInt(lockId);
+    const claimLink = newClaimLink(window.location.origin, id, pending.reference, pending.salt);
+    const saved = await saveClaimLink(store, claimLink);
+    await removePendingSubmission(store, pending.id);
+    setPendingTxHash(null);
+    setPendingSubmissionId(null);
+    setDone({ lockId: id.toString(), claimLink, saved });
+    setStage("done");
+    window.dispatchEvent(new StorageEvent("storage"));
+  }
+
   async function connect() {
     setError(null);
     wallet.current ??= await createDefaultWalletAdapter(publicConfig().networkPassphrase);
     try {
-      setAddress(await wallet.current.connect());
+      const next = await wallet.current.connect();
+      setAddress(next);
+      await recoverClaimLink(next);
     } catch {
       setError("pages.send.errorTx");
     }
@@ -206,7 +246,11 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
   }
 
   async function checkPendingStatus() {
-    if (!pendingTxHash) return;
+    if (!pendingTxHash) {
+      // No hash to poll: once a wallet is connected, recover the lock from the reference.
+      if (address) await recoverClaimLink(address);
+      return;
+    }
     setError(null);
     setChecking(true);
     try {

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-05 (fix/m3-17-text-contrast: M3-46 DONE) |
+| **Last updated** | 2026-12-05 (perf/m3-18-header-island: M3-18 IN PROGRESS, M3-47 DONE) |
 | **Docs baseline** | v0.3, worldwide scope (`PRD.md`, `ARCHITECTURE.md`, `ARCHITECTURE_ESSENTIALS.md`, `AGENTS.md`, `CLAUDE.md`, `project_structure.md`) |
 | **Current phase** | Phase 0 (Foundations) → starting Phase 1 (M0 Validate)                                                                              |
 | **Readiness**     | See [§3](#3-progress-snapshot)                                                                                                      |
@@ -131,7 +131,7 @@ Readiness % = `DONE ÷ (all rows − DEFERRED − DROPPED)`. Conditional rows (P
 | 1 M0 Validate | 17 | 1 | 6 | 10 | 0 | 0 | 0 | 6% |
 | 2 Contract + registry | 41 | 24 | 3 | 14 | 0 | 0 | 0 | 59% |
 | 3 SDK + indexer | 21 | 14 | 3 | 4 | 0 | 0 | 0 | 67% |
-| 4 App | 46 | 35 | 7 | 4 | 0 | 0 | 0 | 76% |
+| 4 App | 47 | 36 | 8 | 3 | 0 | 0 | 0 | 77% |
 | 5 Testnet pilot | 7 | 0 | 0 | 7 | 0 | 0 | 0 | 0% |
 | 6 Pre-mainnet features | 10 | 0 | 0 | 10 | 0 | 0 | 0 | 0% |
 | 7 Hardening | 26 | 0 | 0 | 26 | 0 | 0 | 0 | 0% |
@@ -139,7 +139,7 @@ Readiness % = `DONE ÷ (all rows − DEFERRED − DROPPED)`. Conditional rows (P
 | 9 Conditional ramp | 9 | 0 | 0 | 0 | 0 | 9 | 0 | n/a |
 | 10 Wave + community | 10 | 5 | 1 | 4 | 0 | 0 | 0 | 50% |
 | 11 Deferred parking lot | 16 | 0 | 0 | 0 | 0 | 16 | 0 | n/a |
-| **All** | **230** | **95** | **21** | **89** | **0** | **25** | **0** | **46%** |
+| **All** | **231** | **96** | **22** | **88** | **0** | **25** | **0** | **47%** |
 
 ---
 
@@ -314,7 +314,7 @@ Readiness % = `DONE ÷ (all rows − DEFERRED − DROPPED)`. Conditional rows (P
 | M3-15 | `AssetLabel` (code and issuer), `AmountDisplay`, UTC+local time components | app | P0 | IN PROGRESS | M3-01 | Used everywhere money or time is shown |
 | M3-16 | Choose and implement the `RateProvider` for indicative local-currency equivalents across currencies, with USD-only fallback and disclosure | app | P0 | TODO | M0-05 | Source documented; labeled indicative in UI |
 | M3-17 | Accessibility pass (keyboard, labels, contrast) | app | P1 | IN PROGRESS | M3-13 | Audit checklist passed |
-| M3-18 | Mobile and low-bandwidth performance pass | app | P1 | TODO | M3-13 | Dashboard loads in under 2s on a mid-range phone profile |
+| M3-18 | Mobile and low-bandwidth performance pass | app | P1 | IN PROGRESS | M3-13 | Dashboard loads in under 2s on a mid-range phone profile. Header split measured 2026-12-05 in M3-47; the phone-profile dashboard measurement is still open |
 | M3-19 | Playwright happy-path: request → send → claim → verify | app | P0 | DONE | M3-13 | Green in CI against testnet. Met 2026-10-29 on `feat/e2e-happy-path` head `479ef58`: `e2e` run `40830959873` conclusion `success`, log shows `Running 2 tests using 2 workers` then `2 passed (24.7s)` under `Run pnpm e2e`, and `ci`, `roadmap-check`, `docs-in-sync` and CodeQL are green on the same head. The last blocker was a defect in the **published** SDK tarball, not a test or CI config problem — see Changelog update 6. Locally re-run on this tip: `pnpm install --frozen-lockfile`, `pnpm lint` (84 files clean), `pnpm typecheck` clean, `pnpm test` (15 files / 167 tests). `pnpm e2e` cannot be run by an agent: the two wallet-signing secrets are owner-only by design (`AGENTS.md` §2), so the suite's green state is proven by CI, not by me. |
 | M3-20 | Copy and wording review (plain language, no "proof of use", honest disclaimers) | app | P0 | IN PROGRESS | M3-13 | Reviewer sign-off |
 | M3-21 | Error and empty states: trustline failure, expired, revoked, suspended, indexer lag | app | P0 | DONE | M3-09 | Each state has clear guidance |
@@ -343,6 +343,7 @@ Readiness % = `DONE ÷ (all rows − DEFERRED − DROPPED)`. Conditional rows (P
 | M3-44 | Run the pull-request privacy E2E without the indexer: it only reads chain state, and the indexer exits at startup once `E2E_START_LEDGER` ages out of RPC's ~7-day event window, which failed every PR | app | P0 | DONE | M3-35 | Indexer steps in `e2e.yml` run only on pushes to `main`; `claim-fragment-privacy.spec.ts` passes locally against a production build with no indexer running and lock 1 on the fixture contract |
 | M3-45 | Keep the signed main-branch E2E working past RPC retention: the fixture contract's `PayeeRegistered` event (ledger 5421502) is older than testnet RPC history, so its indexer can't ingest the fixture payee. Redeploy and register a fresh fixture contract per run (or on a schedule shorter than retention) | app | P0 | TODO | M3-19 | The `main` E2E run ingests the fixture payee from a contract deployed within RPC retention and passes the request, send, claim, verify flow |
 | M3-46 | Pin text contrast: replace the sub-AA `text-ink/50` step labels and the borderline `text-ink/60` call sites with `text-ink/70`, and fail on any lower ink opacity by computing WCAG ratios from the real tokens in both colour schemes | app | P1 | DONE | M3-17 | Issue #38; `lib/a11y/contrast.test.ts` composites `--ink` over `--paper` from `app/globals.css` for light and dark: 70% is 6.32:1 light and 8.02:1 dark, 60% is 4.54:1 light (passing by 0.04) and 50% is 3.30:1 (fails); every `text-ink/<n>` under `app/` and `components/` must be at least 70; `pnpm lint` (97 files), `pnpm typecheck`, `pnpm test` (214/214, 17 files) and `pnpm build` green |
+| M3-47 | Cut first-load JavaScript from the site header: make `SiteHeader` a server component and move only current-route highlighting (`NavLinks`) and the mobile disclosure (`NavMenu`) into client islands, passing rendered labels in | app | P1 | DONE | M3-18 | Issue #41; measured on `/` against `pnpm start` (script tags plus their bytes): 600,640 B before, 599,043 B after (−1,597 B); `components/nav/nav-split.test.ts` fails if the header becomes a client component, if either island loses `"use client"`, or if raw keys replace rendered labels; `pnpm lint` (97 files), `pnpm typecheck`, `pnpm test` (222/222, 18 files) and `pnpm build` green; the menu toggle and Escape close were exercised only by these source-shape tests, not by a browser |
 
 ---
 
@@ -554,6 +555,7 @@ Newest first. One entry per PR. Required for every contribution (see §2).
 
 | Date | PR / ref | Repo | Rows touched | Summary |
 |---|---|---|---|---|
+| 2026-12-05 | `perf/m3-18-header-island` (#41) | app | M3-18 IN PROGRESS; M3-47 DONE (new row) | Split the site header (issue #41): `SiteHeader` is now a server component and only `NavLinks` (current-route highlighting) and `NavMenu` (the mobile toggle and panel) are client islands. Labels are rendered on the server and passed in, so the header and its i18n leave the client tree. Measured on `/` against `pnpm start`, summing the page's script tags: 600,640 B before, 599,043 B after (−1,597 B). `components/nav/nav-split.test.ts` pins the server/client boundary. `pnpm lint` (97 files), `pnpm typecheck`, `pnpm test` 222/222 (18 files) and `pnpm build` green. M3-18's dashboard-under-2s bar is still unmeasured on a phone profile. |
 | 2026-12-05 | `fix/m3-17-text-contrast` (#38) | app | M3-46 DONE (new row); M3-17 status unchanged, IN PROGRESS | Finish the contrast half of the accessibility pass (issue #38). The landing-page step numbers (`text-ink/50`, 3.30:1) and both `text-ink/60` call sites (4.54:1, 0.04 above the floor) move to `text-ink/70` (6.32:1 light, 8.02:1 dark). `lib/a11y/contrast.ts` computes WCAG 2.2 ratios from the tokens; `lib/a11y/contrast.test.ts` pins that 70% clears AA in both schemes, that 60% passes by under 0.1 and 50% fails, and that no `text-ink/<n>` below 70 remains in `app/` or `components/`. Verified: `pnpm lint` (97 files), `pnpm typecheck`, `pnpm test` 214/214 (17 files), `pnpm build`. |
 | 2026-11-09 | `fix/prelaunch-hardening` (#91) | app | M3-44 DONE, M3-45 TODO (new rows) | Fix the failing `e2e` check on PRs. The indexer exited at startup with `startLedger must be within the ledger range: 5511598 - 5632557`: `E2E_START_LEDGER` (5421502) has aged out of testnet RPC's ~7-day event history. The PR job only runs the claim-fragment privacy test, which reads chain state and doesn't need the indexer, so the indexer steps now run only on `main` pushes. Verified locally: the privacy test passes against a production build with no indexer. The signed `main` run still needs a fixture contract inside RPC retention (M3-45). Progress counts computed with `scripts/roadmap-progress` on a copy and updated by hand. |
 | 2026-11-09 | `fix/prelaunch-hardening` | app | M3-42 DONE, M3-43 DONE (new rows) | Follow-up after verifying the pre-launch review fixes. M3-38 and M3-40 were marked DONE before they worked: the app still vendored SDK 0.3.2 (no `TX_PENDING`, no trustline fix), a pending send could build a claim link to lock 1, pending sends were never resumed after a reload, the app's own `KinlockError` broke `instanceof` in the request form, and the nonce CSP blocked every script on prerendered pages. This PR vendors SDK 0.3.3, removes the lock-id default, resumes pending sends on load, re-exports the SDK error class, and forces dynamic rendering at the root layout. `pnpm lint`, `pnpm typecheck`, `pnpm test` (206/206), `pnpm build` run and green; `/`, `/attester` and pending recovery on `/send` checked in a browser against `pnpm start`. Progress counts computed with `scripts/roadmap-progress` on a copy (it can't parse this file's column-padded §3 header) and updated by hand. |

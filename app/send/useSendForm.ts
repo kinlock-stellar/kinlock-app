@@ -76,34 +76,37 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
     initialized.current = true;
     setLocale(navigator.language);
     setSalt(generateSalt());
-    // A send whose confirmation timed out before a reload or closed tab: resume tracking it, so
-    // its claim link (reference and salt are only in this browser) can still be produced.
-    const store = browserStore();
-    const unresolved = store ? listPendingSubmissions(store).find((s) => s.txHash) : undefined;
-    if (unresolved?.txHash) {
-      setReferenceValue(unresolved.reference);
-      setSalt(unresolved.salt);
-      setPendingTxHash(unresolved.txHash);
-      setPendingSubmissionId(unresolved.id);
-      setStage("pending");
-      setChecking(true);
-      void handlePendingConfirmation(
-        unresolved.txHash,
-        unresolved.id,
-        unresolved.reference,
-        unresolved.salt,
-      ).finally(() => setChecking(false));
-      return;
-    }
-    const fill = prefillFrom(window.location.href);
-    if (fill) {
-      setPrefilled(true);
-      setPayeeId(fill.payeeId);
-      setUnknownPayee(!knownPayees.current.includes(fill.payeeId));
-      setReferenceValue(fill.reference);
-      setRows(fill.rows);
-      setExpiryDate(defaultExpiryDate(fill.rows, nowSeconds()));
-    }
+    void (async () => {
+      // A send whose confirmation timed out before a reload or closed tab: resume tracking it,
+      // so its claim link (reference and salt are only in this browser) can still be produced.
+      const store = browserStore();
+      const pending = store ? await listPendingSubmissions(store) : [];
+      const unresolved = pending.find((s) => s.txHash);
+      if (unresolved?.txHash) {
+        setReferenceValue(unresolved.reference);
+        setSalt(unresolved.salt);
+        setPendingTxHash(unresolved.txHash);
+        setPendingSubmissionId(unresolved.id);
+        setStage("pending");
+        setChecking(true);
+        await handlePendingConfirmation(
+          unresolved.txHash,
+          unresolved.id,
+          unresolved.reference,
+          unresolved.salt,
+        ).finally(() => setChecking(false));
+        return;
+      }
+      const fill = prefillFrom(window.location.href);
+      if (fill) {
+        setPrefilled(true);
+        setPayeeId(fill.payeeId);
+        setUnknownPayee(!knownPayees.current.includes(fill.payeeId));
+        setReferenceValue(fill.reference);
+        setRows(fill.rows);
+        setExpiryDate(defaultExpiryDate(fill.rows, nowSeconds()));
+      }
+    })();
   }, []);
 
   const backToEdit = () => {
@@ -173,10 +176,10 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
           return;
         }
         const claimLink = newClaimLink(window.location.origin, finalLockId, ref, slt);
-        const saved = store ? saveClaimLink(store, claimLink) : false;
+        const saved = store ? await saveClaimLink(store, claimLink) : false;
         if (store) {
-          removePendingSubmission(store, subId);
-          removePendingSubmission(store, hash);
+          await removePendingSubmission(store, subId);
+          await removePendingSubmission(store, hash);
         }
         setDone({
           lockId: finalLockId.toString(),
@@ -190,8 +193,8 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
         return;
       }
       if (store) {
-        removePendingSubmission(store, subId);
-        removePendingSubmission(store, hash);
+        await removePendingSubmission(store, subId);
+        await removePendingSubmission(store, hash);
       }
       setPendingTxHash(null);
       setPendingSubmissionId(null);
@@ -229,7 +232,7 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
         : `${Date.now()}-${Math.random()}`;
     const store = browserStore();
     if (store) {
-      savePendingSubmission(store, {
+      await savePendingSubmission(store, {
         id: submissionId,
         reference,
         salt,
@@ -255,10 +258,10 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
         walletSigner(wallet.current, address),
       );
       const claimLink = newClaimLink(window.location.origin, lockId, reference, salt);
-      const saved = store ? saveClaimLink(store, claimLink) : false;
+      const saved = store ? await saveClaimLink(store, claimLink) : false;
       if (store) {
-        removePendingSubmission(store, submissionId);
-        if (txHash) removePendingSubmission(store, txHash);
+        await removePendingSubmission(store, submissionId);
+        if (txHash) await removePendingSubmission(store, txHash);
       }
       setDone({
         lockId: lockId.toString(),
@@ -272,7 +275,7 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
       if (err.code === "TX_PENDING" && err.txHash) {
         const hash = err.txHash;
         if (store) {
-          savePendingSubmission(store, {
+          await savePendingSubmission(store, {
             id: submissionId,
             reference,
             salt,
@@ -290,7 +293,7 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
       }
 
       if (store) {
-        removePendingSubmission(store, submissionId);
+        await removePendingSubmission(store, submissionId);
       }
       const code = err.code;
       setError(

@@ -23,7 +23,7 @@ function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 }
 
-describe("claim links (browser-only storage)", () => {
+describe("claim links (browser-only, sealed storage)", () => {
   it("puts the reference and salt only in the fragment", () => {
     const url = newClaimLink(ORIGIN, 7n, "INV-42", SALT);
     const u = new URL(url);
@@ -33,22 +33,62 @@ describe("claim links (browser-only storage)", () => {
     expect(u.hash).toContain(`s=${SALT}`);
   });
 
-  it("saves, lists newest first, replaces per lock, and removes", () => {
+  it("saves, lists newest first, replaces per lock, and removes", async () => {
     const store = memoryStore();
-    saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A", SALT), new Date("2026-10-07T10:00:00Z"));
-    saveClaimLink(store, newClaimLink(ORIGIN, 2n, "B", SALT), new Date("2026-10-07T11:00:00Z"));
-    saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A2", SALT), new Date("2026-10-07T12:00:00Z"));
-    const links = listClaimLinks(store);
+    await saveClaimLink(
+      store,
+      newClaimLink(ORIGIN, 1n, "A", SALT),
+      new Date("2026-10-07T10:00:00Z"),
+    );
+    await saveClaimLink(
+      store,
+      newClaimLink(ORIGIN, 2n, "B", SALT),
+      new Date("2026-10-07T11:00:00Z"),
+    );
+    await saveClaimLink(
+      store,
+      newClaimLink(ORIGIN, 1n, "A2", SALT),
+      new Date("2026-10-07T12:00:00Z"),
+    );
+    const links = await listClaimLinks(store);
     expect(links.map((l) => l.lockId)).toEqual(["1", "2"]);
     expect(links[0]?.url).toContain("r=A2");
-    removeClaimLink(store, "1");
-    expect(listClaimLinks(store).map((l) => l.lockId)).toEqual(["2"]);
+    await removeClaimLink(store, "1");
+    expect((await listClaimLinks(store)).map((l) => l.lockId)).toEqual(["2"]);
   });
 
-  it("ignores corrupt or foreign data instead of failing", () => {
+  it("never writes the reference or salt to storage in plain text", async () => {
+    const store = memoryStore();
+    expect(await saveClaimLink(store, newClaimLink(ORIGIN, 9n, "RENT-OCT", SALT))).toBe(true);
+    const raw = store.data.get(STORAGE_KEY) ?? "";
+    // Sealed envelope: a leaked copy of this value must not reveal a claim link.
+    expect(raw.startsWith("{")).toBe(true);
+    expect(raw).not.toContain("RENT-OCT");
+    expect(raw).not.toContain(SALT);
+    expect(raw).not.toContain("#r=");
+    // It still reads back in this browser.
+    expect((await listClaimLinks(store))[0]?.url).toContain("#r=RENT-OCT");
+  });
+
+  it("reads links saved before encryption (plain JSON) instead of losing them", async () => {
+    const store = memoryStore();
+    store.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          lockId: "4",
+          url: newClaimLink(ORIGIN, 4n, "OLD", SALT),
+          savedAt: "2026-10-07T10:00:00Z",
+        },
+      ]),
+    );
+    expect((await listClaimLinks(store)).map((l) => l.lockId)).toEqual(["4"]);
+  });
+
+  it("ignores corrupt or foreign data instead of failing", async () => {
     const store = memoryStore();
     store.setItem(STORAGE_KEY, "{not json");
-    expect(listClaimLinks(store)).toEqual([]);
+    expect(await listClaimLinks(store)).toEqual([]);
     store.setItem(
       STORAGE_KEY,
       JSON.stringify([
@@ -60,27 +100,38 @@ describe("claim links (browser-only storage)", () => {
         { lockId: "5", url: "not a url", savedAt: "2026-10-07T00:00:00Z" },
       ]),
     );
-    expect(listClaimLinks(store)).toEqual([]);
+    expect(await listClaimLinks(store)).toEqual([]);
   });
 
-  it("reports when storage refuses a write (e.g. quota)", () => {
+  it("drops links older than 90 days", async () => {
+    const store = memoryStore();
+    await saveClaimLink(
+      store,
+      newClaimLink(ORIGIN, 6n, "STALE", SALT),
+      new Date("2026-10-07T10:00:00Z"),
+    );
+    expect(await listClaimLinks(store, new Date("2026-10-07T10:00:00Z"))).toHaveLength(1);
+    expect(await listClaimLinks(store, new Date("2027-01-06T00:00:00Z"))).toEqual([]);
+  });
+
+  it("reports when storage refuses a write (e.g. quota)", async () => {
     const store: KeyValueStore = {
       getItem: () => null,
       setItem: () => {
         throw new Error("QuotaExceededError");
       },
     };
-    expect(saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A", SALT))).toBe(false);
+    expect(await saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A", SALT))).toBe(false);
   });
 
-  it("exports a self-describing file of the saved links", () => {
+  it("exports a self-describing file of the saved links", async () => {
     const store = memoryStore();
-    saveClaimLink(
+    await saveClaimLink(
       store,
       newClaimLink(ORIGIN, 9n, "RENT-OCT", SALT),
       new Date("2026-10-07T10:00:00Z"),
     );
-    const file = JSON.parse(exportClaimLinks(store, new Date("2026-10-07T12:00:00Z")));
+    const file = JSON.parse(await exportClaimLinks(store, new Date("2026-10-07T12:00:00Z")));
     expect(file).toMatchObject({
       kind: "kinlock-claim-links",
       version: 1,
@@ -90,7 +141,7 @@ describe("claim links (browser-only storage)", () => {
     expect(file.links[0].url).toContain("#r=RENT-OCT");
   });
 
-  it("saves, retrieves, lists, and removes pending submissions safely in browser storage", () => {
+  it("saves, retrieves, lists, and removes pending submissions safely in browser storage", async () => {
     const store = memoryStore();
     const sub1 = {
       id: "sub-1",
@@ -109,25 +160,30 @@ describe("claim links (browser-only storage)", () => {
       txHash: "11".repeat(32),
       createdAt: "2026-10-07T11:00:00Z",
     };
-    expect(savePendingSubmission(store, sub1)).toBe(true);
-    expect(savePendingSubmission(store, sub2)).toBe(true);
+    expect(await savePendingSubmission(store, sub1)).toBe(true);
+    expect(await savePendingSubmission(store, sub2)).toBe(true);
 
-    const list = listPendingSubmissions(store);
+    const list = await listPendingSubmissions(store);
     expect(list.map((s) => s.id)).toEqual(["sub-2", "sub-1"]);
 
-    expect(getPendingSubmission(store, "sub-1")?.reference).toBe("INV-1");
-    expect(getPendingSubmission(store, "11".repeat(32))?.reference).toBe("INV-2");
-    expect(getPendingSubmission(store)?.id).toBe("sub-2");
+    expect((await getPendingSubmission(store, "sub-1"))?.reference).toBe("INV-1");
+    expect((await getPendingSubmission(store, "11".repeat(32)))?.reference).toBe("INV-2");
+    expect((await getPendingSubmission(store))?.id).toBe("sub-2");
 
-    removePendingSubmission(store, "11".repeat(32));
-    expect(listPendingSubmissions(store).map((s) => s.id)).toEqual(["sub-1"]);
+    // The salt of a pending send is sealed too.
+    const raw = store.data.get(PENDING_STORAGE_KEY) ?? "";
+    expect(raw).not.toContain("INV-1");
+    expect(raw).not.toContain(SALT);
 
-    removePendingSubmission(store, "sub-1");
-    expect(listPendingSubmissions(store)).toEqual([]);
+    await removePendingSubmission(store, "11".repeat(32));
+    expect((await listPendingSubmissions(store)).map((s) => s.id)).toEqual(["sub-1"]);
+
+    await removePendingSubmission(store, "sub-1");
+    expect(await listPendingSubmissions(store)).toEqual([]);
 
     store.setItem(PENDING_STORAGE_KEY, "invalid-json");
-    expect(listPendingSubmissions(store)).toEqual([]);
-    expect(getPendingSubmission(store)).toBeNull();
+    expect(await listPendingSubmissions(store)).toEqual([]);
+    expect(await getPendingSubmission(store)).toBeNull();
 
     const failingStore: KeyValueStore = {
       getItem: () => null,
@@ -135,28 +191,30 @@ describe("claim links (browser-only storage)", () => {
         throw new Error("QuotaExceeded");
       },
     };
-    expect(savePendingSubmission(failingStore, sub1)).toBe(false);
+    expect(await savePendingSubmission(failingStore, sub1)).toBe(false);
   });
 
-  it("never touches the network", () => {
+  it("never touches the network", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const store = memoryStore();
-    saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A", SALT));
-    listClaimLinks(store);
-    exportClaimLinks(store);
-    removeClaimLink(store, "1");
+    await saveClaimLink(store, newClaimLink(ORIGIN, 1n, "A", SALT));
+    await listClaimLinks(store);
+    await exportClaimLinks(store);
+    await removeClaimLink(store, "1");
     expect(fetchSpy).not.toHaveBeenCalled();
     // And the module has no network code to begin with.
-    const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-    for (const api of [
-      "fetch(",
-      "XMLHttpRequest",
-      "sendBeacon",
-      "WebSocket",
-      "EventSource",
-      "console.",
-    ]) {
-      expect(source, api).not.toContain(api);
+    for (const file of ["./index.ts", "./at-rest.ts"]) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      for (const api of [
+        "fetch(",
+        "XMLHttpRequest",
+        "sendBeacon",
+        "WebSocket",
+        "EventSource",
+        "console.",
+      ]) {
+        expect(source, `${file}: ${api}`).not.toContain(api);
+      }
     }
   });
 });

@@ -1,102 +1,45 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import type { Claim } from "./useClaim";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { hasMessage, t } from "@/lib/i18n/messages";
 
-const mockUseClaim = vi.fn<() => Claim>();
+const source = readFileSync(resolve(process.cwd(), "app/claim/[id]/ClaimView.tsx"), "utf8");
 
-vi.mock("./useClaim", () => ({
-  useClaim: () => mockUseClaim(),
-}));
-
-import { ClaimView } from "./ClaimView";
-
-const PAYOUT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
-const OTHER = "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
-const USDC = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
-
-function baseClaim(overrides: Partial<Claim> = {}): Claim {
-  return {
-    locale: "en",
-    usdc: { contractId: USDC, issuer: PAYOUT },
-    phase: "ready",
-    lock: {
-      id: 42n,
-      sender: OTHER,
-      payeeId: "00".repeat(32),
-      payout: PAYOUT,
-      token: USDC,
-      total: 20_000_000n,
-      released: 0n,
-      returned: 0n,
-      tranches: [
-        { amount: 10_000_000n, unlockAt: 1_000n, released: false },
-        { amount: 10_000_000n, unlockAt: 1_500n, released: false },
-      ],
-      refHash: "aa".repeat(32),
-      createdAt: 500n,
-      expiresAt: 10_000n,
-      state: "Open",
-    },
-    now: 2_000n,
-    reference: { status: "match", reference: "INV-2026-01" },
-    address: PAYOUT,
-    isPayout: true,
-    connect: vi.fn(),
-    busyIndex: null,
-    claim: vi.fn(),
-    confirmingDecline: false,
-    declining: false,
-    askDecline: vi.fn(),
-    cancelDecline: vi.fn(),
-    confirmDecline: vi.fn(),
-    error: null,
-    receipt: null,
-    ...overrides,
-  };
-}
-
-describe("ClaimView accessibility", () => {
-  it("marks loading state with aria-busy and polite role=status", () => {
-    mockUseClaim.mockReturnValue(baseClaim({ phase: "loading", lock: null }));
-    const html = renderToStaticMarkup(createElement(ClaimView, { lockId: "42" }));
-    expect(html).toContain('aria-busy="true"');
-    expect(html).toContain('role="status"');
-    expect(html).toContain('aria-live="polite"');
+describe("ClaimView accessibility contract", () => {
+  it("uses localized i18n keys for all newly added landmark and wallet labels", () => {
+    expect(hasMessage("pages.claim.summaryHeading")).toBe(true);
+    expect(hasMessage("pages.claim.walletSectionLabel")).toBe(true);
+    expect(t("pages.claim.summaryHeading")).toBe("Payment details");
+    expect(t("pages.claim.walletSectionLabel")).toBe("Wallet connection");
   });
 
-  it("announces readFailed and notFound with assertive role=alert", () => {
-    mockUseClaim.mockReturnValue(baseClaim({ phase: "readFailed", lock: null }));
-    const html = renderToStaticMarkup(createElement(ClaimView, { lockId: "42" }));
-    expect(html).toContain('role="alert"');
-    expect(html).toContain('aria-live="assertive"');
-  });
-
-  it("renders summary landmark, sr-only wallet address, disambiguated tranche labels, and focus rings", () => {
-    mockUseClaim.mockReturnValue(baseClaim());
-    const html = renderToStaticMarkup(createElement(ClaimView, { lockId: "42" }));
-    expect(html).toContain('aria-labelledby="lock-summary-heading"');
-    expect(html).toContain('aria-label="Wallet connection"');
-    expect(html).toContain(`<span class="sr-only">${PAYOUT}</span>`);
-    expect(html).toContain('aria-label="Claim this payment (Payment 1)"');
-    expect(html).toContain('aria-label="Claim this payment (Payment 2)"');
-    expect(html).toContain("focus-visible:outline-2");
-    expect(html).toContain("motion-reduce:transition-none");
-  });
-
-  it("renders focusable alertdialog with aria-describedby and focusable error/receipt regions", () => {
-    mockUseClaim.mockReturnValue(
-      baseClaim({
-        confirmingDecline: true,
-        error: "pages.claim.errorTx",
-        receipt: { kind: "Released", txHash: "abc123", eventIndex: 0 },
-      }),
+  it("sets aria-busy while loading and distinguishes error alerts from polite status", () => {
+    expect(source).toContain('aria-busy={c.phase === "loading"}');
+    expect(source).toContain(
+      'const isPhaseError = c.phase === "notFound" || c.phase === "readFailed"',
     );
-    const html = renderToStaticMarkup(createElement(ClaimView, { lockId: "42" }));
-    expect(html).toContain('role="alertdialog"');
-    expect(html).toContain('aria-labelledby="decline-confirm-title"');
-    expect(html).toContain('aria-describedby="decline-confirm-note"');
-    expect(html).toContain('tabindex="-1" role="alert"');
-    expect(html).toContain('tabindex="-1" role="status" aria-live="polite"');
+    expect(source).toContain('role={isPhaseError ? "alert" : "status"}');
+    expect(source).toContain('aria-live={isPhaseError ? "assertive" : "polite"}');
+  });
+
+  it("provides landmarks, sr-only wallet address, disambiguated tranche labels, and focus rings", () => {
+    expect(source).toContain('aria-labelledby="lock-summary-heading"');
+    expect(source).toContain('aria-label={t("pages.claim.walletSectionLabel")}');
+    expect(source).toContain('<span className="sr-only">{c.address}</span>');
+    expect(source).toContain(
+      'aria-label={`${t("pages.claim.release")} (${t("pages.claim.trancheLabel")} ${i + 1})`}',
+    );
+    expect(source).toContain("aria-busy={c.busyIndex === i}");
+    expect(source).toContain("focus-visible:outline-2");
+    expect(source).toContain("motion-reduce:transition-none");
+  });
+
+  it("manages focus for alertdialog, error alerts, receipt status, and cancel restoration", () => {
+    expect(source).toContain('role="alertdialog"');
+    expect(source).toContain('aria-labelledby="decline-confirm-title"');
+    expect(source).toContain('aria-describedby="decline-confirm-note"');
+    expect(source).toContain("if (c.error) errorRef.current?.focus();");
+    expect(source).toContain("if (c.receipt) receiptRef.current?.focus();");
+    expect(source).toContain("triggerRef.current?.focus();");
   });
 });

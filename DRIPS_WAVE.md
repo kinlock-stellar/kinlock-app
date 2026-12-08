@@ -1,8 +1,8 @@
 # Kinlock Web App — Drips Wave Application & Review Summary
 
 > Program: [Stellar Wave on Drips Network](https://www.drips.network/wave/stellar) (backed by the Stellar Development Foundation)  
-> Organization: [`Kinlock-Org`](https://github.com/Kinlock-Org)  
-> Repository: `Kinlock-Org/kinlock-app` (Next.js Web Application)
+> Organization: [`kinlock-stellar`](https://github.com/kinlock-stellar)  
+> Repository: `kinlock-stellar/kinlock-app` (Next.js Web Application)
 
 This document provides a single-page executive and technical summary for the Drips Wave review panel evaluating Kinlock for inclusion in the Stellar Wave Program.
 
@@ -32,7 +32,7 @@ This document provides a single-page executive and technical summary for the Dri
 | Resource | Link / Reference |
 |---|---|
 | **Live Web App (Testnet)** | [kinlock-app.vercel.app](https://kinlock-app.vercel.app) |
-| **Documentation Hub** | [kinlock-org.github.io](https://kinlock-org.github.io) |
+| **Documentation Hub** | [kinlock-stellar.github.io](https://kinlock-stellar.github.io) |
 | **Indexer API Health** | [indexer-production-705a.up.railway.app/health](https://indexer-production-705a.up.railway.app/health) |
 | **Contract ID (Testnet)** | [`CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI`](https://stellar.expert/explorer/testnet/contract/CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI) |
 | **Admin Address (2-of-3 Multisig)** | `GDFOEZ673H2FMB4UUD57BPR76PJJQJCK7U2LND25QW5377Y6VUGKCWPV` |
@@ -43,7 +43,7 @@ This document provides a single-page executive and technical summary for the Dri
 
 ## 3. Reviewer Checklist & Repository Hygiene
 
-- [x] **Hosted under Organization:** [`Kinlock-Org`](https://github.com/Kinlock-Org)
+- [x] **Hosted under Organization:** [`kinlock-stellar`](https://github.com/kinlock-stellar)
 - [x] **Permissive License:** Apache-2.0 ([`LICENSE`](LICENSE))
 - [x] **Branch Protection:** The live `main` rules require one approval and the `ci`, `docs-in-sync`, `e2e`, and `roadmap-check` status checks (checked 2026-11-06).
 - [x] **Continuous Integration (CI):** Green GitHub Actions validating Biome linting, TypeScript `tsc --noEmit`, Vitest test runner, and Next.js production build
@@ -65,8 +65,8 @@ The live issue tracker is authoritative for available work; tasks and point valu
 
 > **Task safety:** Money-moving decisions read chain state, not Postgres. Claim-link references stay in the browser and must never be logged or sent to a server. Follow the repository contribution guide and issue acceptance criteria.
 
-- **Open issues:** [Kinlock App issues](https://github.com/Kinlock-Org/kinlock-app/issues?q=is%3Aissue+is%3Aopen)
-- **Contribution guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [Wave issue format](https://github.com/Kinlock-Org/.github/blob/main/docs/wave-issue-format.md)
+- **Open issues:** [Kinlock App issues](https://github.com/kinlock-stellar/kinlock-app/issues?q=is%3Aissue+is%3Aopen)
+- **Contribution guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [Wave issue format](https://github.com/kinlock-stellar/.github/blob/main/docs/wave-issue-format.md)
 - **Current implementation and remaining tasks:** [`ROADMAP.md`](ROADMAP.md)
 
 ---
@@ -75,5 +75,4 @@ The live issue tracker is authoritative for available work; tasks and point valu
 
 | Name | Role | GitHub | Contact |
 |---|---|---|---|
-| Ayobami Yazar | Core Maintainer (Full-Stack & Integrations) | [@YazarAyobami](https://github.com/YazarAyobami) | [Email](mailto:Yazarayobami76@gmail.com) |
-| Adenike Ajala | Core Maintainer (Smart Contracts & Protocol) | [@abrcrmb](https://github.com/abrcrmb) | [Email](mailto:adenikeajala2018@gmail.com) |
+| king-daveed | Core Maintainer | [@king-daveed](https://github.com/king-daveed) | [Email](mailto:davidayobami123@gmail.com) |

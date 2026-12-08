@@ -119,10 +119,10 @@ function Footer() {
       <div className="flex flex-col gap-4 border-t border-line pt-8 text-sm text-ink/60 md:flex-row md:items-center md:justify-between">
         <p className="max-w-[48ch]">{t("pages.home.footerDisclaimer")}</p>
         <nav className="flex gap-6">
-          <a href="https://github.com/Kinlock-Org" className="underline underline-offset-4">
+          <a href="https://github.com/kinlock-stellar" className="underline underline-offset-4">
             {t("pages.home.footerSource")}
           </a>
-          <a href="https://kinlock-org.github.io" className="underline underline-offset-4">
+          <a href="https://kinlock-stellar.github.io" className="underline underline-offset-4">
             {t("pages.home.footerDocs")}
           </a>
         </nav>

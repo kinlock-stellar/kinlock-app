@@ -207,6 +207,8 @@
       "notFound": "No payment with this number exists on the blockchain.",
       "readFailed": "The payment couldn't be read from the blockchain. Check your connection and try again.",
       "lockLabel": "Payment",
+      "summaryHeading": "Payment details",
+      "walletSectionLabel": "Wallet connection",
       "stateLabel": "Status",
       "state": {
         "Open": "Open",

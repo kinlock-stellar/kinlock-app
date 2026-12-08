@@ -1,5 +1,6 @@
 /** State and actions for the request form (kept out of the .tsx so it holds markup only). */
 import { useEffect, useState } from "react";
+import { copyTextWithFallback } from "@/lib/clipboard";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { buildRequestLink, KinlockError } from "@/lib/sdk";
 import {
@@ -19,6 +20,7 @@ export function useRequestForm(firstPayeeId: string) {
   const [error, setError] = useState<MessageKey | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => setLocale(navigator.language), []);
 
@@ -39,6 +41,7 @@ export function useRequestForm(firstPayeeId: string) {
     setError(null);
     setLink(null);
     setCopied(false);
+    setCopyFailed(false);
     if (!reference.trim()) return setError("pages.request.errorReference");
     if (rows.some((r) => !r.date)) return setError("pages.request.errorDate");
     const schedule = rows.map((r) => ({
@@ -62,14 +65,11 @@ export function useRequestForm(firstPayeeId: string) {
 
   async function copy() {
     if (!link) return;
-    // Clipboard permission can be denied (or unavailable on plain http); the link stays
-    // on screen, so a failed copy must not reject.
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    // Clipboard permission can be denied (or unavailable on plain http); reveal a
+    // selectable read-only fallback field so the user can copy manually.
+    const result = await copyTextWithFallback(link);
+    setCopied(result === "copied");
+    setCopyFailed(result === "fallback");
   }
 
   return {
@@ -86,6 +86,7 @@ export function useRequestForm(firstPayeeId: string) {
     error,
     link,
     copied,
+    copyFailed,
     create,
     copy,
   };

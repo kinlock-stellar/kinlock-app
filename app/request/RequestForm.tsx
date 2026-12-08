@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { DateTimeDisplay } from "@/components/time/DateTimeDisplay";
+import { CopyFallbackField } from "@/components/ui/CopyFallbackField";
 import { MAX_TRANCHES } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n/messages";
@@ -114,6 +115,7 @@ export function RequestForm({ payees }: { payees: { payeeId: string; label: stri
           <button type="button" onClick={f.copy} className="self-start rounded border px-4 py-2">
             {f.copied ? t("pages.request.copied") : t("pages.request.copy")}
           </button>
+          {f.copyFailed ? <CopyFallbackField value={f.link} /> : null}
         </div>
       ) : null}
     </form>

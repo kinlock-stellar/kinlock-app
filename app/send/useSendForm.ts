@@ -15,6 +15,7 @@ import {
   saveClaimLink,
   savePendingSubmission,
 } from "@/lib/claim-links";
+import { copyTextWithFallback } from "@/lib/clipboard";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { findLockIdForPending } from "@/lib/indexer";
 import {
@@ -66,6 +67,7 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
     null,
   );
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   // Once per page load: locale, a fresh salt, and the request-link prefill. (Re-running this on
   // every render would overwrite the sender's edits and change the salt.)
@@ -353,19 +355,17 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
 
   async function copy() {
     if (!done) return;
-    // A confirmed send must never fail on a denied clipboard write: the claim link stays
-    // on screen for the sender to select by hand.
-    try {
-      await navigator.clipboard.writeText(done.claimLink);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    // A confirmed send must never fail on a denied clipboard write: reveal a selectable
+    // fallback field so the sender can copy the claim link manually.
+    const result = await copyTextWithFallback(done.claimLink);
+    setCopied(result === "copied");
+    setCopyFailed(result === "fallback");
   }
 
   function reset() {
     setDone(null);
     setCopied(false);
+    setCopyFailed(false);
     setPendingTxHash(null);
     setPendingSubmissionId(null);
     setSalt(generateSalt());
@@ -432,6 +432,7 @@ export function useSendForm(payeeIds: string[], enableDirectPayments: boolean = 
     error,
     done,
     copied,
+    copyFailed,
     copy,
     reset,
   };

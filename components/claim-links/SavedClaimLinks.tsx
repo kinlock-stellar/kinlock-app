@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyFallbackField } from "@/components/ui/CopyFallbackField";
 import { t } from "@/lib/i18n/messages";
 import { useSavedClaimLinks } from "./useSavedClaimLinks";
 
@@ -34,6 +35,7 @@ export function SavedClaimLinks() {
                 {t("claimLinks.remove")}
               </button>
             </span>
+            {s.copyFailedLockId === link.lockId ? <CopyFallbackField value={link.url} /> : null}
           </li>
         ))}
       </ul>

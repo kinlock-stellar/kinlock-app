@@ -4,6 +4,7 @@ import { useId } from "react";
 import { unixSecondsOf } from "@/app/request/schedule";
 import { AmountDisplay } from "@/components/money/AmountDisplay";
 import { DateTimeDisplay } from "@/components/time/DateTimeDisplay";
+import { CopyFallbackField } from "@/components/ui/CopyFallbackField";
 import { ASSET_CODE, MAX_TRANCHES } from "@/lib/constants";
 import { shortAddress } from "@/lib/i18n/format";
 import { hasMessage, t } from "@/lib/i18n/messages";
@@ -313,6 +314,7 @@ function Done({ f }: { f: Form }) {
           {t("pages.send.sendAnother")}
         </button>
       </span>
+      {f.copyFailed ? <CopyFallbackField value={done.claimLink} /> : null}
     </section>
   );
 }

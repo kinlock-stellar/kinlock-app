@@ -29,11 +29,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: Kinlock-Org/kinlock-sdk
+          repository: kinlock-stellar/kinlock-sdk
           path: kinlock-sdk-src
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: Kinlock-Org/kinlock-registry
+          repository: kinlock-stellar/kinlock-registry
           path: kinlock-registry-src
 
       - name: Start Postgres and build the indexer image
@@ -48,11 +48,11 @@ jobs:
 
       - name: Migrate and start the indexer against the fixture contract
         run: |
-          docker run --rm --network ci -e DATABASE_URL=postgres://postgres:ci@pg:5432/postgres \
+          docker run --rm --network ci -e DATABASE_URL="postgres://postgres:ci@pg:5432/postgres?sslmode=disable" \
             --entrypoint node kinlock-indexer:e2e dist/db/migrate.js
           docker run -d --name indexer --network ci -p 3001:3001 \
             -v "$(pwd)/kinlock-registry-src:/registry:ro" \
-            -e DATABASE_URL=postgres://postgres:ci@pg:5432/postgres \
+            -e DATABASE_URL="postgres://postgres:ci@pg:5432/postgres?sslmode=disable" \
             -e STELLAR_RPC_URLS="$E2E_RPC_URL" \
             -e STELLAR_NETWORK_PASSPHRASE="$E2E_NETWORK_PASSPHRASE" \
             -e KINLOCK_CONTRACT_ID="$E2E_CONTRACT_ID" \

@@ -75,13 +75,13 @@ export function SiteHeader() {
           ))}
           <span className="h-4 w-px bg-line" aria-hidden="true" />
           <a
-            href="https://kinlock-org.github.io"
+            href="https://kinlock-stellar.github.io"
             className="rounded-full border border-line px-4 py-1.5 text-sm font-medium text-ink transition-colors motion-reduce:transition-none hover:border-accent hover:text-accent"
           >
             {t("nav.docs")}
           </a>
           <a
-            href="https://github.com/Kinlock-Org"
+            href="https://github.com/kinlock-stellar"
             className="rounded-full bg-ink/5 px-4 py-1.5 text-sm font-medium text-ink transition-colors motion-reduce:transition-none hover:bg-ink/10"
           >
             {t("nav.github")}
@@ -134,13 +134,13 @@ export function SiteHeader() {
           ))}
           <div className="mt-2 flex flex-col gap-2 border-t border-line pt-3">
             <a
-              href="https://kinlock-org.github.io"
+              href="https://kinlock-stellar.github.io"
               className="rounded-full border border-line px-4 py-2 text-center text-sm font-medium text-ink"
             >
               {t("nav.docs")}
             </a>
             <a
-              href="https://github.com/Kinlock-Org"
+              href="https://github.com/kinlock-stellar"
               className="rounded-full bg-ink/5 px-4 py-2 text-center text-sm font-medium text-ink"
             >
               {t("nav.github")}

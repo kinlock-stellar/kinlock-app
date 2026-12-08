@@ -310,6 +310,10 @@
     "utc": "UTC",
     "local": "Your time"
   },
+  "clipboard": {
+    "fallbackLabel": "Link to copy manually",
+    "fallbackPrompt": "Clipboard access was denied. Select and copy the link below."
+  },
   "claimLinks": {
     "heading": "Your saved claim links",
     "intro": "Claim links are kept only in this browser. Kinlock has no copy, so export them and keep the file somewhere safe.",

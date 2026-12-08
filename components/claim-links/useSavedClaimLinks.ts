@@ -7,12 +7,14 @@ import {
   removeClaimLink,
   type SavedClaimLink,
 } from "@/lib/claim-links";
+import { copyTextWithFallback } from "@/lib/clipboard";
 import { t } from "@/lib/i18n/messages";
 
 export function useSavedClaimLinks() {
   const [available, setAvailable] = useState(true);
   const [links, setLinks] = useState<SavedClaimLink[]>([]);
   const [copiedLockId, setCopiedLockId] = useState<string | null>(null);
+  const [copyFailedLockId, setCopyFailedLockId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const store = browserStore();
@@ -29,15 +31,11 @@ export function useSavedClaimLinks() {
   }, [refresh]);
 
   async function copy(link: SavedClaimLink) {
-    // Clipboard permission can be denied (or unavailable on plain http). The link stays in
-    // the list, so a failed copy must not reject and break the page; the sender can still
-    // select it by hand.
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopiedLockId(link.lockId);
-    } catch {
-      setCopiedLockId(null);
-    }
+    // Clipboard permission can be denied (or unavailable on plain http). Reveal a
+    // selectable fallback field so the sender can copy the claim link manually.
+    const result = await copyTextWithFallback(link.url);
+    setCopiedLockId(result === "copied" ? link.lockId : null);
+    setCopyFailedLockId(result === "fallback" ? link.lockId : null);
   }
 
   async function remove(lockId: string) {
@@ -61,5 +59,5 @@ export function useSavedClaimLinks() {
     URL.revokeObjectURL(url);
   }
 
-  return { available, links, copiedLockId, copy, remove, exportAll };
+  return { available, links, copiedLockId, copyFailedLockId, copy, remove, exportAll };
 }

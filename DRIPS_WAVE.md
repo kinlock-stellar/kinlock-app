@@ -33,10 +33,10 @@ This document provides a single-page executive and technical summary for the Dri
 |---|---|
 | **Live Web App (Testnet)** | [kinlock-app.vercel.app](https://kinlock-app.vercel.app) |
 | **Documentation Hub** | [kinlock-stellar.github.io](https://kinlock-stellar.github.io) |
-| **Indexer API Health** | [indexer-production-705a.up.railway.app/health](https://indexer-production-705a.up.railway.app/health) |
+| **Indexer API** | Self-hosted from [`kinlock-sdk/services/indexer`](https://github.com/kinlock-stellar/kinlock-sdk/tree/main/services/indexer). No public testnet instance is running today. |
 | **Contract ID (Testnet)** | [`CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI`](https://stellar.expert/explorer/testnet/contract/CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI) |
-| **Admin Address (2-of-3 Multisig)** | `GDFOEZ673H2FMB4UUD57BPR76PJJQJCK7U2LND25QW5377Y6VUGKCWPV` |
-| **Allowlisted USDC SAC Address** | `CAQCFVLOBWSG3DRR6CE67D5Q46MVAJWJ2K7G4GB5T3D56D3N25T7P2N6` |
+| **Admin Address (2-of-3 Multisig)** | `GDTJN6RPBRSW4XLX7GHFSTRZJA7PRJUCI5DZLZ3LL2Y24EOJVQ4E7SHB` |
+| **Allowlisted USDC SAC Address** | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | **Product Video Demo** | [media/kinlock-brag.mp4](media/kinlock-brag.mp4) |
 
 ---
@@ -45,16 +45,16 @@ This document provides a single-page executive and technical summary for the Dri
 
 - [x] **Hosted under Organization:** [`kinlock-stellar`](https://github.com/kinlock-stellar)
 - [x] **Permissive License:** Apache-2.0 ([`LICENSE`](LICENSE))
-- [x] **Branch Protection:** The live `main` rules require one approval and the `ci`, `docs-in-sync`, `e2e`, and `roadmap-check` status checks (checked 2026-11-06).
-- [x] **Continuous Integration (CI):** Green GitHub Actions validating Biome linting, TypeScript `tsc --noEmit`, Vitest test runner, and Next.js production build
+- [x] **Branch Protection:** The live `main` rules require one approval and the `ci`, `privacy`, `docs-in-sync`, `roadmap-check`, `dependency-audit`, and `source-scan` status checks (checked 2026-12-08).
+- [x] **Continuous Integration (CI):** GitHub Actions validating Biome linting, TypeScript `tsc --noEmit`, Vitest test runner, and Next.js production build
 - [x] **Security Hardening:**
   - CodeQL SAST scanning (Actions, JavaScript/TypeScript)
   - Semgrep code security checks
   - Strict input sanitization with Zod
   - Hardened headers: CSP with dynamic script-src hashes, HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
 - [x] **Testing Rigor:**
-  - 16 test files and 197 passing tests on the reviewed working branch (`pnpm test`, run 2026-11-06)
-  - Automated tests cover CSP headers, schedule calculation, receipt and claim behavior, inline strings, and country-agnostic neutrality. Pull requests run the browser claim-fragment privacy test without signing credentials; the full testnet request → send → claim → verify Playwright flow runs only on protected-main pushes. The full flow previously passed in CI (`M3-19`); the updated workflow still needs a real fork-PR and protected-main run.
+  - 16 test files and 214 passing tests (`pnpm test`, run 2026-12-08)
+  - Automated tests cover CSP headers, schedule calculation, receipt and claim behavior, inline strings, and country-agnostic neutrality. Pull requests run the browser claim-fragment privacy test without signing credentials; the full testnet request → send → claim → verify Playwright flow runs only on protected-main pushes. It runs behind the `e2e-signing` environment approval and needs `E2E_SENDER_SECRET` and `E2E_PAYEE_SECRET` set as environment secrets.
 - [x] **Roadmap & Progress Tracking:** Every PR tracked and enforced via [`ROADMAP.md`](ROADMAP.md)
 
 ---

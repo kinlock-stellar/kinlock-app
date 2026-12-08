@@ -80,9 +80,9 @@ describe("claim page CSP", () => {
       "",
     ];
     expect(originsOf(bad.join(", "))).toEqual([]);
-    expect(originsOf("http://localhost:8000, https://rpc.example.com", { allowHttp: false })).toEqual(
-      ["https://rpc.example.com"],
-    );
+    expect(
+      originsOf("http://localhost:8000, https://rpc.example.com", { allowHttp: false }),
+    ).toEqual(["https://rpc.example.com"]);
 
     const policy = buildClaimCsp({ nonce: "n", rpcOrigins: bad, dev: false });
     expect(policy).toContain("connect-src 'self' https://albedo.link");
@@ -101,9 +101,7 @@ describe("claim page CSP", () => {
 
   it("originsOf keeps exact origins, deduplicates, and drops junk", () => {
     expect(
-      originsOf(
-        "https://a.example/rpc, nope, https://b.example:8443/x, https://a.example/other",
-      ),
+      originsOf("https://a.example/rpc, nope, https://b.example:8443/x, https://a.example/other"),
     ).toEqual(["https://a.example", "https://b.example:8443"]);
     expect(originsOf(undefined)).toEqual([]);
   });

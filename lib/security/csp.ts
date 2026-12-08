@@ -35,9 +35,7 @@ export function buildClaimCsp(opts: { nonce: string; rpcOrigins: string[]; dev: 
     .map((origin) => normalizeExactOrigin(origin, opts.dev))
     .filter((origin): origin is string => origin !== null);
 
-  const connectOrigins = Array.from(
-    new Set(["'self'", ...safeRpcOrigins, "https://albedo.link"]),
-  );
+  const connectOrigins = Array.from(new Set(["'self'", ...safeRpcOrigins, "https://albedo.link"]));
 
   return [
     "default-src 'self'",
